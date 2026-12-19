@@ -1,37 +1,115 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <title>BLE SCAN TEST</title>
+<meta charset="UTF-8">
+<title>SAFE-ROVER BLE</title>
+<style>
+body {
+    font-family: sans-serif;
+    background: #f0f5f2;
+    padding: 30px;
+}
+button {
+    background: #285943;
+    color: white;
+    padding: 15px;
+    border: none;
+    border-radius: 8px;
+}
+pre {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+}
+</style>
 </head>
 <body>
-    <h1>BLE SCAN TEST</h1>
-    <button on‍click="scan()">모든 BLE 기기 검색</button>
-    <pre id="log"></pre>
 
-    <script>
-    async function scan() {
-        const log = document.getElementById("log");
+<h1>SAFE-ROVER BLE TEST V3</h1>
+<button id="connect">마퀸 연결</button>
+<h2 id="status">연결 대기 중</h2>
+<pre id="log"></pre>
 
-        try {
-            log.textContent = "검색 시작";
+<script>
+const SERVICE =
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 
-            const device =
-                await navigator.bluetooth.requestDevice({
-                    acceptAllDevices: true,
-                    optionalServices: [
-                        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-                    ]
-                });
+const RECEIVE =
+    "6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 
-            log.textContent =
-                "검색 성공: " + device.name;
+let device;
+let buffer = "";
 
-        } catch (e) {
-            log.textContent =
-                e.name + ": " + e.message;
+function log(text) {
+    document.getElementById("log").textContent +=
+        text + "\n";
+}
+
+document.getElementById("connect").onclick =
+async function () {
+    try {
+        log("기기 검색 시작");
+
+        device = await navigator.bluetooth.requestDevice({
+            filters: [
+                { namePrefix: "BBC micro:bit" }
+            ],
+            optionalServices: [SERVICE]
+        });
+
+        log("기기 발견: " + device.name);
+
+        device.addEventListener(
+            "gattserverdisconnected",
+            () => {
+                document.getElementById("status")
+                    .textContent = "연결 해제";
+                buffer = "";
+            }
+        );
+
+        const server = await device.gatt.connect();
+        log("블루투스 연결 성공");
+
+        const service =
+            await server.getPrimaryService(SERVICE);
+
+        const receive =
+            await service.getCharacteristic(RECEIVE);
+
+        receive.addEventListener(
+            "characteristicvaluechanged",
+            event => {
+                buffer += new TextDecoder().decode(
+                    event.target.value
+                );
+
+                while (buffer.includes("\n")) {
+                    const index = buffer.indexOf("\n");
+                    const line = buffer.slice(0, index).trim();
+                    buffer = buffer.slice(index + 1);
+
+                    log("수신: " + line);
+                }
+            }
+        );
+
+        await receive.startNotifications();
+
+        document.getElementById("status")
+            .textContent = "연결 성공!";
+
+        log("센서 데이터 수신 시작");
+
+    } catch (e) {
+        log("오류: " + e.name + " / " + e.message);
+
+        if (device && device.gatt.connected) {
+            device.gatt.disconnect();
         }
     }
-    </script>
+};
+</script>
+
 </body>
 </html>

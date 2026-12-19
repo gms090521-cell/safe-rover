@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>BLE SCAN TEST</title>
+</head>
+<body>
+    <h1>BLE SCAN TEST</h1>
+    <button on‍click="scan()">모든 BLE 기기 검색</button>
+    <pre id="log"></pre>
+
+    <script>
+    async function scan() {
+        const log = document.getElementById("log");
+
+        try {
+            log.textContent = "검색 시작";
+
+            const device =
+                await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: [
+                        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+                    ]
+                });
+
+            log.textContent =
+                "검색 성공: " + device.name;
+
+        } catch (e) {
+            log.textContent =
+                e.name + ": " + e.message;
+        }
+    }
+    </script>
+</body>
+</html>
